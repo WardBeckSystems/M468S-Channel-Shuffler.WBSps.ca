@@ -15,11 +15,11 @@
 //! new one in a straight line over one block (at least `MIN_FADE` samples), a cross-fade between the two mixes. At
 //! the end of the fade the gains are exact (1.0 and 0.0), so THRU is the input itself.
 //!
-//! Settings (JSON, as every insert of Ward-Beck-Plugin-Core/inserts):
+//! Settings (JSON (JavaScript Object Notation), as every insert of Ward-Beck-Plugin-Core/inserts):
 //! - `insert` IN / OUT (OUT: straight through, faded too)
 //! - `route` 16 lists, one per output, of the inputs (1 … 16) it takes
 //! - `law_db` 3 or 6: the sum law
-//! - `preset` 0 … 6 sets the matrix (THRU, SWAP L/R, MONO, L→BOTH, R→BOTH, FILM→SMPTE, SMPTE→FILM); read back, the
+//! - `preset` 0 … 6 sets the matrix (THRU, SWAP L/R, MONO, L→BOTH, R→BOTH, FILM→SMPTE (Society of Motion Picture and Television Engineers), SMPTE→FILM); read back, the
 //!   preset the matrix is now (−1: none)
 //! - `xp` "i,o": turns the crosspoint of input i and output o on or off (write only: the face's matrix keys)
 //! - `ch` the channels of the flow now (read only)
@@ -29,44 +29,44 @@
 use serde_json::{json, Map, Value};
 
 /// The most channels the matrix has. Why: the user's "up to 16" (2026-12-13); the face's 16 × 16 keys.
-pub const MAX_CH: usize = 16;
+pub const MAXIMUM_CHANNELS: usize = 16;
 /// The shortest cross-fade, samples. Why: "crossfade over one block"; a block of a few samples would still click.
-pub const MIN_FADE: usize = 32;
+pub const MINIMUM_FADE: usize = 32;
 
 /// The presets, in the order of the face's keys. Why: the user's keys (THRU, SWAP L/R, MONO, L→BOTH, R→BOTH, 5.1
 /// reorders), 2026-12-13.
 pub const PRESETS: [&str; 7] = ["THRU", "SWAP L/R", "MONO", "L>BOTH", "R>BOTH", "FILM>SMPTE", "SMPTE>FILM"];
 
 /// One output's inputs, bit i = input i + 1. Why: 16 inputs fit a u16; a sum is its popcount.
-type Col = u16;
+type Column = u16;
 
 /// The bit of input `i` (from 0). Why: reads better than shifts in the presets.
-const fn bit(i: usize) -> Col {
-    1 << i
+const fn bit(input_index: usize) -> Column {
+    1 << input_index
 }
 
 /// Gives THRU: each output its own input. Why: a new module changes nothing (identity by default).
-fn thru() -> [Col; MAX_CH] {
-    let mut r = [0; MAX_CH];
-    for (o, c) in r.iter_mut().enumerate() {
-        *c = bit(o);
+fn thru() -> [Column; MAXIMUM_CHANNELS] {
+    let mut route = [0; MAXIMUM_CHANNELS];
+    for (output_index, inputs) in route.iter_mut().enumerate() {
+        *inputs = bit(output_index);
     }
-    r
+    route
 }
 
 /// Gives the matrix of preset `p` (index of PRESETS); the channels it does not name stay 1:1.
 ///
-/// Why: 5.1 film order is L C R Ls Rs LFE, SMPTE order L R C LFE Ls Rs (ITU / SMPTE); FILM>SMPTE takes a film-order
+/// Why: 5.1 film order is L C R Ls Rs LFE (Low-Frequency Effects), SMPTE order L R C LFE Ls Rs (ITU (International Telecommunication Union) / SMPTE); FILM>SMPTE takes a film-order
 /// flow in and gives SMPTE order out, SMPTE>FILM the other way.
-pub fn preset(p: usize) -> Option<[Col; MAX_CH]> {
-    let mut r = thru();
+pub fn preset(index: usize) -> Option<[Column; MAXIMUM_CHANNELS]> {
+    let mut route = thru();
     // out n takes in m: (n, m) from 1
-    let mut take = |pairs: &[(usize, Col)]| {
-        for &(o, c) in pairs {
-            r[o - 1] = c;
+    let mut take = |pairs: &[(usize, Column)]| {
+        for &(output_number, inputs) in pairs {
+            route[output_number - 1] = inputs;
         }
     };
-    match p {
+    match index {
         0 => {}
         1 => take(&[(1, bit(1)), (2, bit(0))]),
         2 => take(&[(1, bit(0) | bit(1)), (2, bit(0) | bit(1))]),
@@ -78,24 +78,24 @@ pub fn preset(p: usize) -> Option<[Col; MAX_CH]> {
         6 => take(&[(1, bit(0)), (2, bit(2)), (3, bit(1)), (4, bit(4)), (5, bit(5)), (6, bit(3))]),
         _ => return None,
     }
-    Some(r)
+    Some(route)
 }
 
 /// A gain matrix, [output][input]. Why: the mix is the sum over the inputs of gain × input.
-type Gains = [[f32; MAX_CH]; MAX_CH];
+type Gains = [[f32; MAXIMUM_CHANNELS]; MAXIMUM_CHANNELS];
 
 /// The M468S: the matrix, the law, IN, and the gains on their cross-fade.
 pub struct Shuffler {
     insert: bool,
-    route: [Col; MAX_CH],
-    law_db: u8,
+    route: [Column; MAXIMUM_CHANNELS],
+    law_decibels: u8,
     /// The gains the fade starts from and goes to; the fade's length and the samples done.
     from: Gains,
     to: Gains,
-    len: usize,
-    pos: usize,
+    fade_length: usize,
+    fade_position: usize,
     /// The channels and rate of the last block (0: none yet).
-    n: usize,
+    channel_count: usize,
     rate: u32,
     /// The inputs of a block, copied: the outputs are written over them.
     scratch: Vec<f32>,
@@ -108,161 +108,161 @@ impl Default for Shuffler {
 }
 
 /// Reads a flag. Why: the keys are true / false.
-fn flag(k: &str, v: &Value) -> Result<bool, String> {
-    v.as_bool().ok_or_else(|| format!("{k} must be true or false"))
+fn flag(key: &str, value: &Value) -> Result<bool, String> {
+    value.as_bool().ok_or_else(|| format!("{key} must be true or false"))
 }
 
 /// Reads an input or output number 1 … 16. Why: the matrix's rows and columns are counted from 1 on the face.
-fn chan(k: &str, v: &Value) -> Result<usize, String> {
-    let x = v.as_f64().ok_or_else(|| format!("{k} must be a number 1 … {MAX_CH}"))?;
-    if x.fract() != 0.0 || !(1.0..=MAX_CH as f64).contains(&x) {
-        return Err(format!("{k} {x} is outside 1 … {MAX_CH}"));
+fn channel_number(key: &str, value: &Value) -> Result<usize, String> {
+    let number = value.as_f64().ok_or_else(|| format!("{key} must be a number 1 … {MAXIMUM_CHANNELS}"))?;
+    if number.fract() != 0.0 || !(1.0..=MAXIMUM_CHANNELS as f64).contains(&number) {
+        return Err(format!("{key} {number} is outside 1 … {MAXIMUM_CHANNELS}"));
     }
-    Ok(x as usize)
+    Ok(number as usize)
 }
 
 /// Reads a crosspoint "i,o" (or [i, o]). Why: the face's keys send their place as one word.
-fn xp(v: &Value) -> Result<(usize, usize), String> {
-    let parts: Vec<Value> = match v {
-        Value::String(s) => s.split(',').map(|p| p.trim().parse::<f64>().map(Value::from).unwrap_or(Value::Null)).collect(),
-        Value::Array(a) => a.clone(),
+fn crosspoint(value: &Value) -> Result<(usize, usize), String> {
+    let parts: Vec<Value> = match value {
+        Value::String(text) => text.split(',').map(|part| part.trim().parse::<f64>().map(Value::from).unwrap_or(Value::Null)).collect(),
+        Value::Array(array) => array.clone(),
         _ => vec![],
     };
     if parts.len() != 2 {
         return Err("xp must be \"input,output\"".into());
     }
-    Ok((chan("xp input", &parts[0])?, chan("xp output", &parts[1])?))
+    Ok((channel_number("xp input", &parts[0])?, channel_number("xp output", &parts[1])?))
 }
 
 impl Shuffler {
-    /// THRU, −3 dB law, IN. Why: Plugin-Core's ModuleDef makes each new rack module with it.
+    /// THRU, −3 decibels law, IN. Why: Plugin-Core's ModuleDefinition makes each new rack module with it.
     pub fn new() -> Shuffler {
-        let g = Shuffler::gains_of(&thru(), 3, MAX_CH);
-        Shuffler { insert: true, route: thru(), law_db: 3, from: g, to: g, len: 0, pos: 0, n: 0, rate: 0, scratch: Vec::new() }
+        let gains = Shuffler::gains_of(&thru(), 3, MAXIMUM_CHANNELS);
+        Shuffler { insert: true, route: thru(), law_decibels: 3, from: gains, to: gains, fade_length: 0, fade_position: 0, channel_count: 0, rate: 0, scratch: Vec::new() }
     }
 
     /// Gives the gains of matrix `route` on a flow of `n` channels at law `law_db`.
     ///
     /// Why: an output's sum counts only the inputs the flow has (input 12 of a stereo flow adds nothing and takes no
     /// share of the law).
-    fn gains_of(route: &[Col; MAX_CH], law_db: u8, n: usize) -> Gains {
-        let mut g = [[0.0; MAX_CH]; MAX_CH];
-        let have: Col = if n >= MAX_CH { Col::MAX } else { (1 << n) - 1 };
-        for (o, row) in g.iter_mut().enumerate() {
-            let c = route[o] & have;
-            let k = c.count_ones();
-            if k == 0 {
+    fn gains_of(route: &[Column; MAXIMUM_CHANNELS], law_decibels: u8, channel_count: usize) -> Gains {
+        let mut gains = [[0.0; MAXIMUM_CHANNELS]; MAXIMUM_CHANNELS];
+        let have: Column = if channel_count >= MAXIMUM_CHANNELS { Column::MAX } else { (1 << channel_count) - 1 };
+        for (output_index, row) in gains.iter_mut().enumerate() {
+            let inputs = route[output_index] & have;
+            let input_count = inputs.count_ones();
+            if input_count == 0 {
                 continue;
             }
-            let each = match (k, law_db) {
+            let each = match (input_count, law_decibels) {
                 (1, _) => 1.0,
-                (_, 6) => 1.0 / k as f32,
-                _ => 1.0 / (k as f32).sqrt(),
+                (_, 6) => 1.0 / input_count as f32,
+                _ => 1.0 / (input_count as f32).sqrt(),
             };
-            for (i, x) in row.iter_mut().enumerate() {
-                if c & bit(i) != 0 {
-                    *x = each;
+            for (input_index, gain) in row.iter_mut().enumerate() {
+                if inputs & bit(input_index) != 0 {
+                    *gain = each;
                 }
             }
         }
-        g
+        gains
     }
 
     /// Gives the gains as set now (OUT: THRU). Why: the fade goes to them.
-    fn target(&self, n: usize) -> Gains {
-        if self.insert { Shuffler::gains_of(&self.route, self.law_db, n) } else { Shuffler::gains_of(&thru(), 3, n) }
+    fn target(&self, channel_count: usize) -> Gains {
+        if self.insert { Shuffler::gains_of(&self.route, self.law_decibels, channel_count) } else { Shuffler::gains_of(&thru(), 3, channel_count) }
     }
 
     /// Gives the gains `pos` samples into the fade. Why: a new change mid-fade starts from where the gains are.
     fn now(&self) -> Gains {
-        if self.pos >= self.len {
+        if self.fade_position >= self.fade_length {
             return self.to;
         }
-        let t = self.pos as f32 / self.len as f32;
-        let mut g = self.from;
-        for (o, row) in g.iter_mut().enumerate() {
-            for (i, x) in row.iter_mut().enumerate() {
-                *x += (self.to[o][i] - *x) * t;
+        let fraction = self.fade_position as f32 / self.fade_length as f32;
+        let mut gains = self.from;
+        for (output_index, row) in gains.iter_mut().enumerate() {
+            for (input_index, gain) in row.iter_mut().enumerate() {
+                *gain += (self.to[output_index][input_index] - *gain) * fraction;
             }
         }
-        g
+        gains
     }
 
     /// Runs one block: each output the sum of its inputs at their gains, the gains on their cross-fade.
     ///
     /// Why: the Tap's rack worker and the browser's wasm call it for each block of a flow. Channels past 16 pass.
-    pub fn process(&mut self, sample_rate: u32, chans: &mut [&mut [f32]]) {
-        if sample_rate == 0 || chans.is_empty() {
+    pub fn process(&mut self, sample_rate: u32, channels: &mut [&mut [f32]]) {
+        if sample_rate == 0 || channels.is_empty() {
             return;
         }
-        let n = chans.len().min(MAX_CH);
-        let len = chans[0].len();
-        let t = self.target(n);
-        if sample_rate != self.rate || n != self.n {
+        let channel_count = channels.len().min(MAXIMUM_CHANNELS);
+        let block_length = channels[0].len();
+        let target = self.target(channel_count);
+        if sample_rate != self.rate || channel_count != self.channel_count {
             // A new flow: the matrix as set at once (no fade from another flow's gains).
             self.rate = sample_rate;
-            self.n = n;
-            self.from = t;
-            self.to = t;
-            self.len = 0;
-            self.pos = 0;
-        } else if t != self.to {
+            self.channel_count = channel_count;
+            self.from = target;
+            self.to = target;
+            self.fade_length = 0;
+            self.fade_position = 0;
+        } else if target != self.to {
             // A change: a straight line from the gains now to the new ones, over this block.
             self.from = self.now();
-            self.to = t;
-            self.len = len.max(MIN_FADE);
-            self.pos = 0;
+            self.to = target;
+            self.fade_length = block_length.max(MINIMUM_FADE);
+            self.fade_position = 0;
         }
-        let fading = self.pos < self.len;
+        let fading = self.fade_position < self.fade_length;
         // THRU and not fading: nothing to do (the output is the input, exactly).
-        if !fading && (0..n).all(|o| (0..n).all(|i| self.to[o][i] == if o == i { 1.0 } else { 0.0 })) {
+        if !fading && (0..channel_count).all(|output_index| (0..channel_count).all(|input_index| self.to[output_index][input_index] == if output_index == input_index { 1.0 } else { 0.0 })) {
             return;
         }
-        if self.scratch.len() < n * len {
-            self.scratch.resize(n * len, 0.0);
+        if self.scratch.len() < channel_count * block_length {
+            self.scratch.resize(channel_count * block_length, 0.0);
         }
-        for (i, ch) in chans.iter().enumerate().take(n) {
-            let l = ch.len().min(len);
-            self.scratch[i * len..i * len + l].copy_from_slice(&ch[..l]);
+        for (input_index, channel) in channels.iter().enumerate().take(channel_count) {
+            let length = channel.len().min(block_length);
+            self.scratch[input_index * block_length..input_index * block_length + length].copy_from_slice(&channel[..length]);
         }
-        for (o, ch) in chans.iter_mut().enumerate().take(n) {
-            let (a, b) = (self.from[o], self.to[o]);
-            let l = ch.len().min(len);
-            for (s, y) in ch[..l].iter_mut().enumerate() {
-                let p = self.pos + s + 1;
-                let mut acc = 0.0;
-                if fading && p < self.len {
-                    let t = p as f32 / self.len as f32;
-                    for i in 0..n {
-                        let g = a[i] + (b[i] - a[i]) * t;
-                        if g != 0.0 {
-                            acc += g * self.scratch[i * len + s];
+        for (output_index, channel) in channels.iter_mut().enumerate().take(channel_count) {
+            let (from_gains, to_gains) = (self.from[output_index], self.to[output_index]);
+            let length = channel.len().min(block_length);
+            for (sample_index, output_sample) in channel[..length].iter_mut().enumerate() {
+                let position = self.fade_position + sample_index + 1;
+                let mut sum = 0.0;
+                if fading && position < self.fade_length {
+                    let fraction = position as f32 / self.fade_length as f32;
+                    for input_index in 0..channel_count {
+                        let gain = from_gains[input_index] + (to_gains[input_index] - from_gains[input_index]) * fraction;
+                        if gain != 0.0 {
+                            sum += gain * self.scratch[input_index * block_length + sample_index];
                         }
                     }
                 } else {
-                    for i in 0..n {
-                        if b[i] != 0.0 {
-                            acc += b[i] * self.scratch[i * len + s];
+                    for input_index in 0..channel_count {
+                        if to_gains[input_index] != 0.0 {
+                            sum += to_gains[input_index] * self.scratch[input_index * block_length + sample_index];
                         }
                     }
                 }
-                *y = acc;
+                *output_sample = sum;
             }
         }
         if fading {
-            self.pos = (self.pos + len).min(self.len);
+            self.fade_position = (self.fade_position + block_length).min(self.fade_length);
         }
     }
 
     /// Gives the preset the matrix is now, or −1. Why: the face lights that preset's key (lit = live).
     fn matched(&self) -> i64 {
-        (0..PRESETS.len()).find(|&p| preset(p) == Some(self.route)).map_or(-1, |p| p as i64)
+        (0..PRESETS.len()).find(|&index| preset(index) == Some(self.route)).map_or(-1, |index| index as i64)
     }
 
-    /// Gives the settings (JSON). Why: the Tap's API, its racks.json and the XTM's face read them.
+    /// Gives the settings (JSON). Why: the Tap's API (Application Programming Interface), its racks.json and the face of the XTM (Ward-Beck XTM console) read them.
     pub fn settings(&self) -> Value {
-        let route: Vec<Vec<usize>> = self.route.iter().map(|c| (0..MAX_CH).filter(|&i| c & bit(i) != 0).map(|i| i + 1).collect()).collect();
-        json!({"insert": self.insert, "route": route, "law_db": self.law_db, "preset": self.matched(), "ch": self.n})
+        let route: Vec<Vec<usize>> = self.route.iter().map(|inputs| (0..MAXIMUM_CHANNELS).filter(|&input_index| inputs & bit(input_index) != 0).map(|input_index| input_index + 1).collect()).collect();
+        json!({"insert": self.insert, "route": route, "law_db": self.law_decibels, "preset": self.matched(), "ch": self.channel_count})
     }
 
     /// Changes settings. Everything is checked first: a bad value changes nothing. `route` goes first, then
@@ -270,53 +270,53 @@ impl Shuffler {
     ///
     /// Why: a load sets the whole saved map at once (its `preset` agrees with its `route`); a key's toggle lands on
     /// the matrix as it is.
-    pub fn set(&mut self, c: &Map<String, Value>) -> Result<(), String> {
+    pub fn set(&mut self, changes: &Map<String, Value>) -> Result<(), String> {
         let mut route = self.route;
-        let (mut insert, mut law) = (self.insert, self.law_db);
-        if let Some(v) = c.get("route") {
-            let a = v.as_array().ok_or("route must be a list of 16 lists of inputs")?;
-            if a.len() > MAX_CH {
-                return Err(format!("route has {} outputs, at most {MAX_CH}", a.len()));
+        let (mut insert, mut law) = (self.insert, self.law_decibels);
+        if let Some(value) = changes.get("route") {
+            let outputs = value.as_array().ok_or("route must be a list of 16 lists of inputs")?;
+            if outputs.len() > MAXIMUM_CHANNELS {
+                return Err(format!("route has {} outputs, at most {MAXIMUM_CHANNELS}", outputs.len()));
             }
-            for (o, ins) in a.iter().enumerate() {
-                let ins = ins.as_array().ok_or_else(|| format!("route output {} must be a list of inputs", o + 1))?;
-                route[o] = 0;
-                for i in ins {
-                    route[o] |= bit(chan("route input", i)? - 1);
+            for (output_index, listed) in outputs.iter().enumerate() {
+                let input_list = listed.as_array().ok_or_else(|| format!("route output {} must be a list of inputs", output_index + 1))?;
+                route[output_index] = 0;
+                for input in input_list {
+                    route[output_index] |= bit(channel_number("route input", input)? - 1);
                 }
             }
         }
-        if let Some(v) = c.get("preset") {
-            let p = v.as_i64().ok_or("preset must be a number")?;
-            if p >= 0 {
-                route = preset(p as usize).ok_or_else(|| format!("preset {p} is outside 0 … {}", PRESETS.len() - 1))?;
-            } else if p != -1 {
-                return Err(format!("preset {p} is outside -1 … {}", PRESETS.len() - 1));
+        if let Some(value) = changes.get("preset") {
+            let index = value.as_i64().ok_or("preset must be a number")?;
+            if index >= 0 {
+                route = preset(index as usize).ok_or_else(|| format!("preset {index} is outside 0 … {}", PRESETS.len() - 1))?;
+            } else if index != -1 {
+                return Err(format!("preset {index} is outside -1 … {}", PRESETS.len() - 1));
             }
         }
-        if let Some(v) = c.get("xp") {
-            let (i, o) = xp(v)?;
-            route[o - 1] ^= bit(i - 1);
+        if let Some(value) = changes.get("xp") {
+            let (input_number, output_number) = crosspoint(value)?;
+            route[output_number - 1] ^= bit(input_number - 1);
         }
-        for (k, v) in c {
-            match k.as_str() {
+        for (key, value) in changes {
+            match key.as_str() {
                 "route" | "preset" | "xp" => {}
-                "insert" => insert = flag(k, v)?,
+                "insert" => insert = flag(key, value)?,
                 "law_db" => {
-                    law = match v.as_f64() {
-                        Some(x) if x == 3.0 => 3,
-                        Some(x) if x == 6.0 => 6,
+                    law = match value.as_f64() {
+                        Some(number) if number == 3.0 => 3,
+                        Some(number) if number == 6.0 => 6,
                         _ => return Err("law_db must be 3 or 6".into()),
                     }
                 }
                 // read only: the flow's channels
                 "ch" => {}
-                _ => return Err(format!("M468S has no control '{k}'")),
+                _ => return Err(format!("M468S has no control '{key}'")),
             }
         }
         self.route = route;
         self.insert = insert;
-        self.law_db = law;
+        self.law_decibels = law;
         Ok(())
     }
 
@@ -330,206 +330,206 @@ impl Shuffler {
 mod tests {
     use super::*;
 
-    fn set(t: &mut Shuffler, v: Value) {
-        t.set(v.as_object().unwrap()).unwrap();
+    fn set(shuffler: &mut Shuffler, value: Value) {
+        shuffler.set(value.as_object().unwrap()).unwrap();
     }
 
-    /// Runs `x` (one channel per list) through in blocks of `blk`, as a host does; gives the output.
-    fn run_in(t: &mut Shuffler, x: &[Vec<f32>], blk: usize) -> Vec<Vec<f32>> {
-        let mut out = x.to_vec();
-        let len = x[0].len();
-        let mut i = 0;
-        while i < len {
-            let e = (i + blk).min(len);
-            let mut b: Vec<&mut [f32]> = out.iter_mut().map(|c| &mut c[i..e]).collect();
-            t.process(48000, &mut b);
-            i = e;
+    /// Runs `input` (one channel per list) through in blocks of `block_length`, as a host does; gives the output.
+    fn run_in(shuffler: &mut Shuffler, input: &[Vec<f32>], block_length: usize) -> Vec<Vec<f32>> {
+        let mut output = input.to_vec();
+        let length = input[0].len();
+        let mut start = 0;
+        while start < length {
+            let end = (start + block_length).min(length);
+            let mut block: Vec<&mut [f32]> = output.iter_mut().map(|channel| &mut channel[start..end]).collect();
+            shuffler.process(48000, &mut block);
+            start = end;
         }
-        out
+        output
     }
-    fn run(t: &mut Shuffler, x: &[Vec<f32>]) -> Vec<Vec<f32>> {
-        run_in(t, x, 64)
+    fn run(shuffler: &mut Shuffler, input: &[Vec<f32>]) -> Vec<Vec<f32>> {
+        run_in(shuffler, input, 64)
     }
 
     /// A noise-like test signal (fixed): no two samples alike, both signs.
-    fn signal(n: usize, seed: u32) -> Vec<f32> {
-        let mut s = seed;
-        (0..n).map(|_| { s = s.wrapping_mul(1664525).wrapping_add(1013904223); (s >> 8) as f32 / (1u32 << 24) as f32 * 2.0 - 1.0 }).collect()
+    fn signal(length: usize, seed: u32) -> Vec<f32> {
+        let mut state = seed;
+        (0..length).map(|_| { state = state.wrapping_mul(1664525).wrapping_add(1013904223); (state >> 8) as f32 / (1u32 << 24) as f32 * 2.0 - 1.0 }).collect()
     }
-    fn flow(ch: usize, n: usize) -> Vec<Vec<f32>> {
-        (0..ch).map(|c| signal(n, c as u32 + 1)).collect()
+    fn flow(channel_count: usize, length: usize) -> Vec<Vec<f32>> {
+        (0..channel_count).map(|channel| signal(length, channel as u32 + 1)).collect()
     }
 
-    /// Runs one block first (the flow is met), sets `v`, runs `x` twice; gives the second run (the fade is over).
-    fn settled(v: Value, x: &[Vec<f32>]) -> Vec<Vec<f32>> {
-        let mut t = Shuffler::new();
-        run(&mut t, x);
-        set(&mut t, v);
-        run(&mut t, x);
-        run(&mut t, x)
+    /// Runs one block first (the flow is met), sets `value`, runs `input` twice; gives the second run (the fade is over).
+    fn settled(value: Value, input: &[Vec<f32>]) -> Vec<Vec<f32>> {
+        let mut shuffler = Shuffler::new();
+        run(&mut shuffler, input);
+        set(&mut shuffler, value);
+        run(&mut shuffler, input);
+        run(&mut shuffler, input)
     }
 
     #[test]
     fn thru_is_the_input_sample_for_sample() {
-        let x = flow(16, 512);
-        let mut t = Shuffler::new();
-        assert_eq!(run(&mut t, &x), x);
-        assert_eq!(t.settings()["preset"], json!(0));
-        assert_eq!(settled(json!({"preset": 0}), &x), x);
+        let input = flow(16, 512);
+        let mut shuffler = Shuffler::new();
+        assert_eq!(run(&mut shuffler, &input), input);
+        assert_eq!(shuffler.settings()["preset"], json!(0));
+        assert_eq!(settled(json!({"preset": 0}), &input), input);
     }
 
     #[test]
     fn every_preset_gives_its_known_answer() {
-        let x = flow(6, 512);
-        let (l, r) = (&x[0], &x[1]);
+        let input = flow(6, 512);
+        let (left, right) = (&input[0], &input[1]);
         // SWAP L/R
-        let y = settled(json!({"preset": 1}), &x);
-        assert_eq!((&y[0], &y[1], &y[2..]), (r, l, &x[2..]));
-        // MONO: L+R on both, the −3 dB law: (L + R) / √2
-        let y = settled(json!({"preset": 2}), &x);
-        let m: Vec<f32> = l.iter().zip(r).map(|(a, b)| a * 0.5f32.sqrt() + b * 0.5f32.sqrt()).collect();
-        assert_eq!((&y[0], &y[1], &y[2..]), (&m, &m, &x[2..]));
+        let output = settled(json!({"preset": 1}), &input);
+        assert_eq!((&output[0], &output[1], &output[2..]), (right, left, &input[2..]));
+        // MONO: L+R on both, the −3 decibels law: (L + R) / √2
+        let output = settled(json!({"preset": 2}), &input);
+        let mono: Vec<f32> = left.iter().zip(right).map(|(left_sample, right_sample)| left_sample * 0.5f32.sqrt() + right_sample * 0.5f32.sqrt()).collect();
+        assert_eq!((&output[0], &output[1], &output[2..]), (&mono, &mono, &input[2..]));
         // L>BOTH, R>BOTH
-        let y = settled(json!({"preset": 3}), &x);
-        assert_eq!((&y[0], &y[1], &y[2..]), (l, l, &x[2..]));
-        let y = settled(json!({"preset": 4}), &x);
-        assert_eq!((&y[0], &y[1], &y[2..]), (r, r, &x[2..]));
+        let output = settled(json!({"preset": 3}), &input);
+        assert_eq!((&output[0], &output[1], &output[2..]), (left, left, &input[2..]));
+        let output = settled(json!({"preset": 4}), &input);
+        assert_eq!((&output[0], &output[1], &output[2..]), (right, right, &input[2..]));
         // FILM (L C R Ls Rs LFE) → SMPTE (L R C LFE Ls Rs)
-        let y = settled(json!({"preset": 5}), &x);
-        assert_eq!(y, vec![x[0].clone(), x[2].clone(), x[1].clone(), x[5].clone(), x[3].clone(), x[4].clone()]);
+        let output = settled(json!({"preset": 5}), &input);
+        assert_eq!(output, vec![input[0].clone(), input[2].clone(), input[1].clone(), input[5].clone(), input[3].clone(), input[4].clone()]);
         // SMPTE (L R C LFE Ls Rs) → FILM (L C R Ls Rs LFE)
-        let y = settled(json!({"preset": 6}), &x);
-        assert_eq!(y, vec![x[0].clone(), x[2].clone(), x[1].clone(), x[4].clone(), x[5].clone(), x[3].clone()]);
+        let output = settled(json!({"preset": 6}), &input);
+        assert_eq!(output, vec![input[0].clone(), input[2].clone(), input[1].clone(), input[4].clone(), input[5].clone(), input[3].clone()]);
         // The two 5.1 reorders undo each other: FILM>SMPTE then SMPTE>FILM is the film flow again.
-        let mut a = Shuffler::new();
-        let mut b = Shuffler::new();
-        set(&mut a, json!({"preset": 5}));
-        set(&mut b, json!({"preset": 6}));
-        let y = run(&mut b, &run(&mut a, &x));
-        assert_eq!(y, x);
+        let mut first = Shuffler::new();
+        let mut second = Shuffler::new();
+        set(&mut first, json!({"preset": 5}));
+        set(&mut second, json!({"preset": 6}));
+        let output = run(&mut second, &run(&mut first, &input));
+        assert_eq!(output, input);
     }
 
     #[test]
     fn the_matched_preset_reads_back() {
-        let mut t = Shuffler::new();
-        for p in 0..PRESETS.len() as i64 {
-            set(&mut t, json!({"preset": p}));
-            assert_eq!(t.settings()["preset"], json!(p), "{}", PRESETS[p as usize]);
+        let mut shuffler = Shuffler::new();
+        for preset_number in 0..PRESETS.len() as i64 {
+            set(&mut shuffler, json!({"preset": preset_number}));
+            assert_eq!(shuffler.settings()["preset"], json!(preset_number), "{}", PRESETS[preset_number as usize]);
         }
-        set(&mut t, json!({"preset": 0, "xp": "3,1"}));
-        assert_eq!(t.settings()["preset"], json!(-1));
+        set(&mut shuffler, json!({"preset": 0, "xp": "3,1"}));
+        assert_eq!(shuffler.settings()["preset"], json!(-1));
     }
 
     #[test]
     fn one_input_to_many_outputs() {
         // Input 3 on outputs 1, 2, 3 and 4 (each alone): four copies of it, exactly.
-        let x = flow(4, 512);
-        let y = settled(json!({"route": [[3], [3], [3], [3]]}), &x);
-        assert!(y.iter().all(|c| c == &x[2]));
+        let input = flow(4, 512);
+        let output = settled(json!({"route": [[3], [3], [3], [3]]}), &input);
+        assert!(output.iter().all(|channel| channel == &input[2]));
     }
 
     #[test]
     fn two_inputs_sum_at_the_law() {
-        let x = flow(3, 512);
-        // −3 dB: each 1/√2; −6 dB: each 1/2; three inputs: 1/√3, 1/3.
-        let y = settled(json!({"route": [[1, 2], [2], [3]]}), &x);
-        let want: Vec<f32> = (0..512).map(|s| x[0][s] * 0.5f32.sqrt() + x[1][s] * 0.5f32.sqrt()).collect();
-        assert_eq!(y[0], want);
-        let y = settled(json!({"route": [[1, 2], [2], [3]], "law_db": 6}), &x);
-        let want: Vec<f32> = (0..512).map(|s| x[0][s] * 0.5 + x[1][s] * 0.5).collect();
-        assert_eq!(y[0], want);
-        let y = settled(json!({"route": [[1, 2, 3], [2], [3]], "law_db": 6}), &x);
+        let input = flow(3, 512);
+        // −3 decibels: each 1/√2; −6 decibels: each 1/2; three inputs: 1/√3, 1/3.
+        let output = settled(json!({"route": [[1, 2], [2], [3]]}), &input);
+        let want: Vec<f32> = (0..512).map(|sample_index| input[0][sample_index] * 0.5f32.sqrt() + input[1][sample_index] * 0.5f32.sqrt()).collect();
+        assert_eq!(output[0], want);
+        let output = settled(json!({"route": [[1, 2], [2], [3]], "law_db": 6}), &input);
+        let want: Vec<f32> = (0..512).map(|sample_index| input[0][sample_index] * 0.5 + input[1][sample_index] * 0.5).collect();
+        assert_eq!(output[0], want);
+        let output = settled(json!({"route": [[1, 2, 3], [2], [3]], "law_db": 6}), &input);
         let third = 1.0f32 / 3.0;
-        let want: Vec<f32> = (0..512).map(|s| x[0][s] * third + x[1][s] * third + x[2][s] * third).collect();
-        assert_eq!(y[0], want);
-        // A correlated pair at −6 dB: the level stays (L = R = x: out = x).
-        let same = vec![x[0].clone(), x[0].clone()];
-        let y = settled(json!({"preset": 2, "law_db": 6}), &same);
-        assert_eq!(y[0], x[0]);
+        let want: Vec<f32> = (0..512).map(|sample_index| input[0][sample_index] * third + input[1][sample_index] * third + input[2][sample_index] * third).collect();
+        assert_eq!(output[0], want);
+        // A correlated pair at −6 decibels: the level stays (L = R = x: out = x).
+        let same = vec![input[0].clone(), input[0].clone()];
+        let output = settled(json!({"preset": 2, "law_db": 6}), &same);
+        assert_eq!(output[0], input[0]);
         // An input the flow does not have adds nothing and takes no share: stereo, out 1 = in 1 + in 12 → in 1.
-        let y = settled(json!({"route": [[1, 12], [2]]}), &x[..2]);
-        assert_eq!(y[0], x[0]);
+        let output = settled(json!({"route": [[1, 12], [2]]}), &input[..2]);
+        assert_eq!(output[0], input[0]);
     }
 
     #[test]
     fn an_output_with_no_input_is_silent() {
-        let x = flow(4, 512);
-        let y = settled(json!({"route": [[1], [], [3], []]}), &x);
-        assert_eq!((&y[0], &y[2]), (&x[0], &x[2]));
-        assert!(y[1].iter().chain(&y[3]).all(|&v| v == 0.0));
+        let input = flow(4, 512);
+        let output = settled(json!({"route": [[1], [], [3], []]}), &input);
+        assert_eq!((&output[0], &output[2]), (&input[0], &input[2]));
+        assert!(output[1].iter().chain(&output[3]).all(|&value| value == 0.0));
         // The crosspoint key: out 1's input 1 off → out 1 silent; on again → in 1.
-        let mut t = Shuffler::new();
-        set(&mut t, json!({"xp": "1,1"}));
-        assert_eq!(t.settings()["route"][0], json!([]));
-        set(&mut t, json!({"xp": [1, 1]}));
-        assert_eq!(t.settings()["route"][0], json!([1]));
+        let mut shuffler = Shuffler::new();
+        set(&mut shuffler, json!({"xp": "1,1"}));
+        assert_eq!(shuffler.settings()["route"][0], json!([]));
+        set(&mut shuffler, json!({"xp": [1, 1]}));
+        assert_eq!(shuffler.settings()["route"][0], json!([1]));
     }
 
     #[test]
     fn a_change_cross_fades_over_one_block_without_a_click() {
         // DC: in 1 = +1, in 2 = −1. SWAP: out 1 goes +1 → −1 in a straight line over the next block (256), no step
         // bigger than the line's, then exactly −1.
-        let x = vec![vec![1.0f32; 1024], vec![-1.0f32; 1024]];
-        let mut t = Shuffler::new();
-        run_in(&mut t, &x, 256);
-        set(&mut t, json!({"preset": 1}));
-        let y = run_in(&mut t, &x, 256);
+        let input = vec![vec![1.0f32; 1024], vec![-1.0f32; 1024]];
+        let mut shuffler = Shuffler::new();
+        run_in(&mut shuffler, &input, 256);
+        set(&mut shuffler, json!({"preset": 1}));
+        let output = run_in(&mut shuffler, &input, 256);
         let step = 2.0 / 256.0;
-        for (s, w) in y[0].windows(2).enumerate() {
-            assert!((w[0] - w[1]).abs() <= step * 1.001, "step {} at {s}", (w[0] - w[1]).abs());
+        for (sample_index, pair) in output[0].windows(2).enumerate() {
+            assert!((pair[0] - pair[1]).abs() <= step * 1.001, "step {} at {sample_index}", (pair[0] - pair[1]).abs());
         }
-        assert!((y[0][127]).abs() < 0.01, "half way {}", y[0][127]);
-        assert!(y[0][255..].iter().all(|&v| v == -1.0) && y[1][255..].iter().all(|&v| v == 1.0));
-        // A tiny block still fades over MIN_FADE samples, across blocks.
-        let mut t = Shuffler::new();
-        run_in(&mut t, &x, 4);
-        set(&mut t, json!({"preset": 1}));
-        let y = run_in(&mut t, &x, 4);
-        let worst = y[0].windows(2).map(|w| (w[0] - w[1]).abs()).fold(0.0, f32::max);
-        assert!(worst <= 2.0 / MIN_FADE as f32 * 1.001, "worst step {worst}");
-        assert_eq!(y[0][MIN_FADE - 1], -1.0);
+        assert!((output[0][127]).abs() < 0.01, "half way {}", output[0][127]);
+        assert!(output[0][255..].iter().all(|&value| value == -1.0) && output[1][255..].iter().all(|&value| value == 1.0));
+        // A tiny block still fades over MINIMUM_FADE samples, across blocks.
+        let mut shuffler = Shuffler::new();
+        run_in(&mut shuffler, &input, 4);
+        set(&mut shuffler, json!({"preset": 1}));
+        let output = run_in(&mut shuffler, &input, 4);
+        let worst = output[0].windows(2).map(|pair| (pair[0] - pair[1]).abs()).fold(0.0, f32::max);
+        assert!(worst <= 2.0 / MINIMUM_FADE as f32 * 1.001, "worst step {worst}");
+        assert_eq!(output[0][MINIMUM_FADE - 1], -1.0);
         // Noise: a crosspoint off fades out over the block (no sample jumps from the signal to zero).
-        let n = flow(1, 512);
-        let mut t = Shuffler::new();
-        run_in(&mut t, &n, 128);
-        set(&mut t, json!({"xp": "1,1"}));
-        let y = run_in(&mut t, &n, 128);
-        for s in 0..128 {
-            let g = 1.0 - (s + 1) as f32 / 128.0;
-            assert!((y[0][s] - g * n[0][s]).abs() < 1e-6, "sample {s}");
+        let noise = flow(1, 512);
+        let mut shuffler = Shuffler::new();
+        run_in(&mut shuffler, &noise, 128);
+        set(&mut shuffler, json!({"xp": "1,1"}));
+        let output = run_in(&mut shuffler, &noise, 128);
+        for sample_index in 0..128 {
+            let gain = 1.0 - (sample_index + 1) as f32 / 128.0;
+            assert!((output[0][sample_index] - gain * noise[0][sample_index]).abs() < 1e-6, "sample {sample_index}");
         }
-        assert!(y[0][127..].iter().all(|&v| v == 0.0));
+        assert!(output[0][127..].iter().all(|&value| value == 0.0));
     }
 
     #[test]
     fn out_is_straight_through_and_fades_too() {
-        let x = flow(2, 512);
-        let y = settled(json!({"preset": 1, "insert": false}), &x);
-        assert_eq!(y, x);
+        let input = flow(2, 512);
+        let output = settled(json!({"preset": 1, "insert": false}), &input);
+        assert_eq!(output, input);
     }
 
     #[test]
     fn settings_round_trip_and_bad_values_change_nothing() {
-        let mut a = Shuffler::new();
-        set(&mut a, json!({"route": [[2], [1, 3], []], "law_db": 6, "insert": false}));
-        let saved = a.settings();
-        let mut b = Shuffler::new();
-        b.set(saved.as_object().unwrap()).unwrap();
-        assert_eq!(b.settings(), saved);
-        let before = b.settings();
-        assert!(b.set(json!({"law_db": 4}).as_object().unwrap()).is_err());
-        assert!(b.set(json!({"preset": 7}).as_object().unwrap()).is_err());
-        assert!(b.set(json!({"xp": "17,1"}).as_object().unwrap()).is_err());
-        assert!(b.set(json!({"route": [[0]]}).as_object().unwrap()).is_err());
-        assert!(b.set(json!({"preset": 1, "colour": 1}).as_object().unwrap()).is_err());
-        assert_eq!(b.settings(), before);
+        let mut first = Shuffler::new();
+        set(&mut first, json!({"route": [[2], [1, 3], []], "law_db": 6, "insert": false}));
+        let saved = first.settings();
+        let mut second = Shuffler::new();
+        second.set(saved.as_object().unwrap()).unwrap();
+        assert_eq!(second.settings(), saved);
+        let before = second.settings();
+        assert!(second.set(json!({"law_db": 4}).as_object().unwrap()).is_err());
+        assert!(second.set(json!({"preset": 7}).as_object().unwrap()).is_err());
+        assert!(second.set(json!({"xp": "17,1"}).as_object().unwrap()).is_err());
+        assert!(second.set(json!({"route": [[0]]}).as_object().unwrap()).is_err());
+        assert!(second.set(json!({"preset": 1, "colour": 1}).as_object().unwrap()).is_err());
+        assert_eq!(second.settings(), before);
     }
 
     #[test]
     fn channels_past_sixteen_pass() {
-        let x = flow(18, 256);
-        let y = settled(json!({"preset": 1}), &x);
-        assert_eq!((&y[0], &y[1]), (&x[1], &x[0]));
-        assert_eq!(&y[16..], &x[16..]);
+        let input = flow(18, 256);
+        let output = settled(json!({"preset": 1}), &input);
+        assert_eq!((&output[0], &output[1]), (&input[1], &input[0]));
+        assert_eq!(&output[16..], &input[16..]);
     }
 }
