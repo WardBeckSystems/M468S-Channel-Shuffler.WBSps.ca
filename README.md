@@ -6,15 +6,25 @@
 | **M468S Channel Shuffler** | EACH OUTPUT PICKS ITS INPUTS | [#shuffler](https://xtm.wbsps.ca/#shuffler) | new; from [M468](https://github.com/WardBeckSystems/MODULES.ROUTING.M468) | [wbs-m468s](https://github.com/WardBeckSystems/M468S-Channel-Shuffler.WBSps.ca/tree/main/rust/src) |
 <!-- /made:top -->
 
-The **M468S Channel Shuffler** of the Ward-Beck XTM (PROCESSING → SHUFFLER, beside TRIM): one flow in, 1 … 16 channels
-(as many as its source has), and the same number out; every output takes the inputs its column of a small crosspoint
-matrix picks. As an insert on any flow in the Audio Tap. Two modules wide, five in a bucket of ten. New in 2026|59
-(user, 2026-12-13, at the TRIM bucket: "we also need a channel shuffler. so N inputs can be shuffled 1:1 or 1 to some or
-one to 2 or 1:1, so there needs to be a small matrix on the module for shuffling as well"), numbered in the M468
-family (8 Way Relay Switcher, M468AN Routing Switcher).
+The **M468S Channel Shuffler** is a module of the Ward-Beck XTM (PROCESSING → SHUFFLER, adjacent to TRIM).
 
-Purpose on a job: put a feed's channels in the right order, swap left and right, fold a stereo pair to mono, send one
-microphone to both sides, turn 5.1 between film and SMPTE order, silence a channel, without leaving the Tap.
+- One flow goes in, with 1 … 16 channels (as many as its source has). The same number of channels goes out.
+- Each output takes the inputs that its column of a small crosspoint matrix picks.
+- It is an insert on any flow in the Audio Tap.
+- It is two modules wide. A bucket of ten holds five.
+- Its number is in the M468 family (8 Way Relay Switcher, M468AN Routing Switcher).
+
+New in 2026|59 (user, 2026-12-13, at the TRIM bucket: "we also need a channel shuffler. so N inputs can be shuffled 1:1 or 1 to some or
+one to 2 or 1:1, so there needs to be a small matrix on the module for shuffling as well").
+
+Use it to do these jobs in the Tap:
+
+- Put the channels of a feed in the correct order.
+- Swap left and right.
+- Fold a stereo pair to mono.
+- Send one microphone to the two sides.
+- Change 5.1 between film order and SMPTE (Society of Motion Picture and Television Engineers) order.
+- Silence a channel.
 
 ## Front
 
@@ -161,15 +171,15 @@ Crate [`wbs-m468s`](https://github.com/WardBeckSystems/M468S-Channel-Shuffler.WB
 
 | Public item | What it does |
 |---|---|
-| `const MAX_CH: usize = 16` | The most channels the matrix has. |
-| `const MIN_FADE: usize = 32` | The shortest cross-fade, samples. |
+| `const MAXIMUM_CHANNELS: usize = 16` | The most channels the matrix has. |
+| `const MINIMUM_FADE: usize = 32` | The shortest cross-fade, samples. |
 | `const PRESETS: [&str; 7] = ["THRU", "SWAP L/R", "MONO", "L>BOTH", "R>BOTH" …` | The presets, in the order of the face's keys. |
-| `fn preset(p: usize) -> Option<[Col; MAX_CH]>` | Gives the matrix of preset `p` (index of PRESETS); the channels it does not name stay 1:1. |
+| `fn preset(index: usize) -> Option<[Column; MAXIMUM_CHANNELS]>` | Gives the matrix of preset `p` (index of PRESETS); the channels it does not name stay 1:1. |
 | `struct Shuffler` | The M468S: the matrix, the law, IN, and the gains on their cross-fade. |
-| `fn new() -> Shuffler` (`Shuffler`) | THRU, −3 dB law, IN. |
-| `fn process(&mut self, sample_rate: u32, chans: &mut [&mut [f32]])` (`Shuffler`) | Runs one block: each output the sum of its inputs at their gains, the gains on their cross-fade. |
+| `fn new() -> Shuffler` (`Shuffler`) | THRU, −3 decibels law, IN. |
+| `fn process(&mut self, sample_rate: u32, channels: &mut [&mut [f32]])` (`Shuffler`) | Runs one block: each output the sum of its inputs at their gains, the gains on their cross-fade. |
 | `fn settings(&self) -> Value` (`Shuffler`) | Gives the settings (JSON). |
-| `fn set(&mut self, c: &Map<String, Value>) -> Result<(), String>` (`Shuffler`) | Changes settings. |
+| `fn set(&mut self, changes: &Map<String, Value>) -> Result<(), String>` (`Shuffler`) | Changes settings. |
 | `fn meters(&self) -> Value` (`Shuffler`) | Gives the meters. |
 
 Insert id: `M468S`, in the list `MODULES` of [`wbs-inserts`](https://github.com/WardBeckSystems/Ward-Beck-Plugin-Core/tree/main/inserts). Each one has the same hooks there (`Dsp`): `process`, `settings`, `set`, `meters`. Its meters: `lamp`.
@@ -236,7 +246,7 @@ npm install && npx vite
 - **As a face**: the XTM mounts this repo as `Channel-Shuffler.WBSps.ca/`. The face imports the parts that it shares (the module shell, the dot screens) from the `src/` of the XTM, so it runs inside the XTM or a page with that folder. The XTM uses it so (`src/app.ts`):
 
   ```ts
-  mountLazy(shufflerStageEl, () => import('../Channel-Shuffler.WBSps.ca/web'), (m, el) => new m.ShufflerView(el).build());
+  mountLazy(shufflerStageElement, () => import('../Channel-Shuffler.WBSps.ca/web'), (loaded, element) => new loaded.ShufflerView(element).build());
   ```
 - **Licence**: Apache 2.0 ([LICENSE](LICENSE), [NOTICE](NOTICE)). Keep the notices. Ward-Beck Systems is a trademark; the licence does not cover the name.
 <!-- /made:reuse -->
@@ -270,6 +280,24 @@ node tools/module-test.mjs Channel-Shuffler.WBSps.ca
 insert `M468S` (the same DSP in the Tap's buckets and in the XTM's WebAssembly); the
 [Ward-Beck Audio Tap](https://github.com/WardBeckSystems/Ward-Beck-Audio-Tap) runs it (`apps/racks`, `/api/racks`),
 where this repo is also mounted at `modules/Channel-Shuffler.WBSps.ca`.
+
+## MIDI 2.0
+
+The MIDI (Musical Instrument Digital Interface) 2.0 profile is a draft: [midi/README.md](midi/README.md) and
+[midi/profile.json](midi/profile.json). `tools/midi2_profiles.py` of the WBSps.ca workspace generates the two files. Do not edit them by hand.
+The profile lists the parameters of the full `racks` plugin of the Audio Tap. The parameters of this module start with `racks/m468s/`.
+
+## Install
+
+A module has no installer of its own. The DSP (Digital Signal Processing) is part of the Audio Tap. The face is part of the XTM.
+
+1. Install the [Ward-Beck Audio Tap](https://github.com/WardBeckSystems/Ward-Beck-Audio-Tap) from its latest release:
+   - Linux: unpack `ward-beck-audio-tap-linux.tar.gz`. Then run `bash install.sh`.
+   - macOS 14.2 or later (developer preview): unzip `ward-beck-audio-tap-macos.zip`. Then run `bash install.sh`.
+   - Windows (developer preview): unzip `ward-beck-audio-tap-dos.zip`. Then start `WARD-BECK-TAP.bat`.
+2. Open https://xtm.wbsps.ca. Allow the browser to reach devices on your network, if it asks.
+
+A release holds a change to this module only if it was built after that change.
 
 ## Licence
 

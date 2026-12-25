@@ -41,3 +41,5 @@ Start the Audio Tap (`http://localhost:8467`) and open the XTM, PROCESSING → S
 4. Click crosspoint 1>1 off: output 1 goes silent, no click; no preset lit.
 5. Pick a 5.1 flow in film order, press FILM>SMPTE: the centre comes out on output 3 and the LFE on 4.
 6. IN off: straight through.
+
+Last test by hand: not recorded.
