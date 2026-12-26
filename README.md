@@ -6,7 +6,7 @@
 | **M468S Channel Shuffler** | EACH OUTPUT PICKS ITS INPUTS | [#shuffler](https://xtm.wbsps.ca/#shuffler) | new; from [M468](https://github.com/WardBeckSystems/MODULES.ROUTING.M468) | [wbs-m468s](https://github.com/WardBeckSystems/M468S-Channel-Shuffler.WBSps.ca/tree/main/rust/src) |
 <!-- /made:top -->
 
-The **M468S Channel Shuffler** is a module of the Ward-Beck XTM (PROCESSING → SHUFFLER, adjacent to TRIM).
+The **M468S Channel Shuffler** is a module of the Ward-Beck XTM (FILTERS → SHUFFLER, adjacent to TRIM).
 
 - One flow goes in, with 1 … 16 channels (as many as its source has). The same number of channels goes out.
 - Each output takes the inputs that its column of a small crosspoint matrix picks.

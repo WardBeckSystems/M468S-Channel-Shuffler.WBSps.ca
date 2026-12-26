@@ -1,6 +1,6 @@
 /*! Copyright (c) 2016 Tony Kuzub, contributor and maintainer (i@like.audio). Licensed under the Apache License, Version 2.0 (http://www.apache.org/licenses/LICENSE-2.0). Ward-Beck Systems is a trademark (Ward-Beck.com - Ward-Beck.ca). */
 /**
- * The SHUFFLER rack (PROCESSING → SHUFFLER, beside TRIM): five M468S Channel Shufflers, each an insert on any flow
+ * The SHUFFLER rack (FILTERS → SHUFFLER, beside TRIM): five M468S Channel Shufflers, each an insert on any flow
  * (user, 2026-12-13: "we also need a channel shuffler"). The DSP (Digital Signal Processing) is this repository's rust/ (wbs-m468s), wrapped as the
  * insert "M468S" in Ward-Beck-Plugin-Core/inserts and run by the Audio Tap (/api/racks); its output flow is
  * `<source>.Shuffled`.

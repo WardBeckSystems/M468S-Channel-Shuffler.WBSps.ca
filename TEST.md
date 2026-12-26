@@ -26,12 +26,12 @@ Face, from the XTM ([XTM.WBSps.ca](https://github.com/WardBeckSystems/XTM.WBSps.
 node tools/module-test.mjs Channel-Shuffler.WBSps.ca
 ```
 
-It runs what [test/module-test.json](test/module-test.json) lists: links, the XTM opened headless on PROCESSING →
+It runs what [test/module-test.json](test/module-test.json) lists: links, the XTM opened headless on FILTERS →
 SHUFFLER (five modules, M468S shown, nothing spilling out of a module), and `/api/racks` when the Tap answers.
 
 ## By hand
 
-Start the Audio Tap (`http://localhost:8467`) and open the XTM, PROCESSING → SHUFFLER.
+Start the Audio Tap (`http://localhost:8467`) and open the XTM, FILTERS → SHUFFLER.
 
 1. On an M468S pick a stereo flow on the RECEIVER. THRU is lit; the crosspoints 1>1 and 2>2 are lit, their lamps red
    while the flow has signal; rows and columns 3 … 16 are dim.
