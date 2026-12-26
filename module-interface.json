@@ -1,0 +1,23 @@
+{
+  "format": 1,
+  "interfaceVersion": 1,
+  "path": "Channel-Shuffler.WBSps.ca",
+  "shell": {
+    "repository": "https://github.com/WardBeckSystems/XTM.WBSps.ca.git",
+    "commit": "a9f051b65b3c317d087279e534c4ec13c90a34f0"
+  },
+  "takes": {
+    "shell": [
+      "src/audio/engine/racks",
+      "src/modules/insert-kit",
+      "src/modules/insert-rack"
+    ],
+    "otherModules": [],
+    "packages": [],
+    "audioTapWorkspace": [],
+    "gitCrates": [],
+    "outside": []
+  },
+  "selfContained": true,
+  "notYet": []
+}
