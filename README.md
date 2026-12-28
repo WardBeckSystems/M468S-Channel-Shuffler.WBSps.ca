@@ -1,5 +1,43 @@
 # M468S-Channel-Shuffler.WBSps.ca
 
+<!-- made:blocks -->
+## Block diagrams
+
+Solid lines: audio or data. Dotted lines: side chain or control. What each block does: [BLOCKS.md](BLOCKS.md).
+
+### M468S Channel Shuffler
+
+```mermaid
+flowchart LR
+    M468S__input(["INPUT"])
+    M468S__chain_on{{"CHAIN ON"}}
+    M468S__pre_gain[/"PRE GAIN"\]
+    M468S__drive_in["DRIVE IN"]
+    M468S__in_switch{{"IN"}}
+    M468S__presets[("PRESETS")]
+    M468S__law[["SUM LAW"]]
+    M468S__fade[["CROSS-FADE"]]
+    M468S__matrix(("16 x 16 MATRIX"))
+    M468S__drive_out["DRIVE OUT"]
+    M468S__trim_out[/"OUTPUT TRIM"\]
+    M468S__output(["OUTPUT"])
+    M468S__input --> M468S__chain_on
+    M468S__chain_on --> M468S__pre_gain
+    M468S__pre_gain --> M468S__drive_in
+    M468S__drive_in --> M468S__in_switch
+    M468S__in_switch --> M468S__matrix
+    M468S__presets -.-> M468S__fade
+    M468S__law -.-> M468S__fade
+    M468S__in_switch -.-> M468S__fade
+    M468S__fade -.-> M468S__matrix
+    M468S__matrix --> M468S__drive_out
+    M468S__drive_out --> M468S__trim_out
+    M468S__trim_out --> M468S__output
+    M468S__chain_on --> M468S__output
+```
+
+<!-- /made:blocks -->
+
 <!-- made:top -->
 | Module | What it does | Live module | Archive document | Core code |
 |---|---|---|---|---|

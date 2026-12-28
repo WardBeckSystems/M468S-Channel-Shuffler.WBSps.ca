@@ -30,7 +30,8 @@
       "resources": [
         "ResourceList",
         "DeviceInfo",
-        "State"
+        "State",
+        "X-Blocks"
       ],
       "parameters": [
         {
@@ -94,6 +95,165 @@
           "max": 6.0,
           "step": 1.0,
           "unit": ""
+        }
+      ],
+      "blocks": [
+        {
+          "name": "M468S/input",
+          "label": "INPUT",
+          "role": "input",
+          "parameters": []
+        },
+        {
+          "name": "M468S/chain_on",
+          "label": "CHAIN ON",
+          "role": "switch",
+          "parameters": [
+            "racks/m468s/on"
+          ]
+        },
+        {
+          "name": "M468S/pre_gain",
+          "label": "PRE GAIN",
+          "role": "gain",
+          "parameters": [
+            "racks/m468s/pre_gain_db"
+          ]
+        },
+        {
+          "name": "M468S/drive_in",
+          "label": "DRIVE IN",
+          "role": "dynamics",
+          "parameters": [
+            "racks/m468s/pre_drive"
+          ]
+        },
+        {
+          "name": "M468S/in_switch",
+          "label": "IN",
+          "role": "switch",
+          "parameters": [
+            "racks/m468s/insert"
+          ]
+        },
+        {
+          "name": "M468S/presets",
+          "label": "PRESETS",
+          "role": "store",
+          "parameters": [
+            "racks/m468s/preset"
+          ]
+        },
+        {
+          "name": "M468S/law",
+          "label": "SUM LAW",
+          "role": "control",
+          "parameters": [
+            "racks/m468s/law_db"
+          ]
+        },
+        {
+          "name": "M468S/fade",
+          "label": "CROSS-FADE",
+          "role": "control",
+          "parameters": []
+        },
+        {
+          "name": "M468S/matrix",
+          "label": "16 x 16 MATRIX",
+          "role": "mixer",
+          "parameters": [
+            "racks/m468s/ch"
+          ]
+        },
+        {
+          "name": "M468S/drive_out",
+          "label": "DRIVE OUT",
+          "role": "dynamics",
+          "parameters": [
+            "racks/m468s/out_drive"
+          ]
+        },
+        {
+          "name": "M468S/trim_out",
+          "label": "OUTPUT TRIM",
+          "role": "gain",
+          "parameters": [
+            "racks/m468s/out_db"
+          ]
+        },
+        {
+          "name": "M468S/output",
+          "label": "OUTPUT",
+          "role": "output",
+          "parameters": []
+        }
+      ],
+      "connections": [
+        {
+          "source": "M468S/input",
+          "destination": "M468S/chain_on",
+          "control": false
+        },
+        {
+          "source": "M468S/chain_on",
+          "destination": "M468S/pre_gain",
+          "control": false
+        },
+        {
+          "source": "M468S/pre_gain",
+          "destination": "M468S/drive_in",
+          "control": false
+        },
+        {
+          "source": "M468S/drive_in",
+          "destination": "M468S/in_switch",
+          "control": false
+        },
+        {
+          "source": "M468S/in_switch",
+          "destination": "M468S/matrix",
+          "control": false
+        },
+        {
+          "source": "M468S/presets",
+          "destination": "M468S/fade",
+          "control": true
+        },
+        {
+          "source": "M468S/law",
+          "destination": "M468S/fade",
+          "control": true
+        },
+        {
+          "source": "M468S/in_switch",
+          "destination": "M468S/fade",
+          "control": true
+        },
+        {
+          "source": "M468S/fade",
+          "destination": "M468S/matrix",
+          "control": true
+        },
+        {
+          "source": "M468S/matrix",
+          "destination": "M468S/drive_out",
+          "control": false
+        },
+        {
+          "source": "M468S/drive_out",
+          "destination": "M468S/trim_out",
+          "control": false
+        },
+        {
+          "source": "M468S/trim_out",
+          "destination": "M468S/output",
+          "control": false
+        },
+        {
+          "source": "M468S/chain_on",
+          "destination": "M468S/output",
+          "control": false
         }
       ]
     }

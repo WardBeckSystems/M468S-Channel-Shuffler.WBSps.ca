@@ -1,0 +1,172 @@
+{
+  "format": 1,
+  "devices": [
+    {
+      "device": "M468S",
+      "title": "Channel Shuffler",
+      "plugin": "racks",
+      "source": [
+        "rust/src/lib.rs"
+      ],
+      "blocks": [
+        {
+          "id": "input",
+          "label": "INPUT",
+          "role": "input",
+          "does": "Planar audio of the flow, processed in place"
+        },
+        {
+          "id": "chain_on",
+          "label": "CHAIN ON",
+          "role": "switch",
+          "does": "Insert off in the chain: the whole insert is bypassed, pre and post stage included",
+          "parameters": [
+            "racks/m468s/on"
+          ]
+        },
+        {
+          "id": "pre_gain",
+          "label": "PRE GAIN",
+          "role": "gain",
+          "does": "Host pre stage (Ward-Beck-Plugin-Core): -20 to +40 dB",
+          "parameters": [
+            "racks/m468s/pre_gain_db"
+          ]
+        },
+        {
+          "id": "drive_in",
+          "label": "DRIVE IN",
+          "role": "dynamics",
+          "does": "Soft clip tanh(k x) / tanh(k), k = drive % / 10; none at 0 %",
+          "parameters": [
+            "racks/m468s/pre_drive"
+          ]
+        },
+        {
+          "id": "in_switch",
+          "label": "IN",
+          "role": "switch",
+          "does": "IN out: the matrix fades to 1:1",
+          "parameters": [
+            "racks/m468s/insert"
+          ]
+        },
+        {
+          "id": "presets",
+          "label": "PRESETS",
+          "role": "store",
+          "does": "THRU, SWAP L/R, MONO, L>BOTH, R>BOTH, FILM>SMPTE, SMPTE>FILM; -1 = custom matrix",
+          "parameters": [
+            "racks/m468s/preset"
+          ]
+        },
+        {
+          "id": "law",
+          "label": "SUM LAW",
+          "role": "control",
+          "does": "Output fed by n inputs: each at 1/sqrt(n) (3 dB) or 1/n (6 dB)",
+          "parameters": [
+            "racks/m468s/law_db"
+          ]
+        },
+        {
+          "id": "fade",
+          "label": "CROSS-FADE",
+          "role": "control",
+          "does": "Linear fade from old to new gains over one block (32 samples at least)"
+        },
+        {
+          "id": "matrix",
+          "label": "16 x 16 MATRIX",
+          "role": "mixer",
+          "does": "Each output is the sum of its inputs; channels past 16 pass",
+          "parameters": [
+            "racks/m468s/ch"
+          ]
+        },
+        {
+          "id": "drive_out",
+          "label": "DRIVE OUT",
+          "role": "dynamics",
+          "does": "The same soft clip after the module",
+          "parameters": [
+            "racks/m468s/out_drive"
+          ]
+        },
+        {
+          "id": "trim_out",
+          "label": "OUTPUT TRIM",
+          "role": "gain",
+          "does": "Host post stage: -20 to +20 dB",
+          "parameters": [
+            "racks/m468s/out_db"
+          ]
+        },
+        {
+          "id": "output",
+          "label": "OUTPUT",
+          "role": "output",
+          "does": "The flow after the insert"
+        }
+      ],
+      "connections": [
+        [
+          "input",
+          "chain_on"
+        ],
+        [
+          "chain_on",
+          "pre_gain"
+        ],
+        [
+          "pre_gain",
+          "drive_in"
+        ],
+        [
+          "drive_in",
+          "in_switch"
+        ],
+        [
+          "in_switch",
+          "matrix"
+        ],
+        [
+          "presets",
+          "fade",
+          "control"
+        ],
+        [
+          "law",
+          "fade",
+          "control"
+        ],
+        [
+          "in_switch",
+          "fade",
+          "control"
+        ],
+        [
+          "fade",
+          "matrix",
+          "control"
+        ],
+        [
+          "matrix",
+          "drive_out"
+        ],
+        [
+          "drive_out",
+          "trim_out"
+        ],
+        [
+          "trim_out",
+          "output"
+        ],
+        [
+          "chain_on",
+          "output"
+        ]
+      ]
+    }
+  ]
+}
