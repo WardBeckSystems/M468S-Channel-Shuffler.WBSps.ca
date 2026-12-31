@@ -30,22 +30,52 @@
       "resources": [
         "ResourceList",
         "DeviceInfo",
-        "State",
+        "X-State",
+        "X-ParameterList",
+        "X-Blocks",
         "X-Blocks"
       ],
       "parameters": [
         {
+          "path": "inputs/racks/mNs-read-N/source",
+          "group": "input",
+          "kind": "text"
+        },
+        {
+          "path": "inputs/racks/mNs-read-N/state",
+          "group": "input",
+          "kind": "enum",
+          "options": [
+            "null",
+            "connected",
+            "silent",
+            "active"
+          ]
+        },
+        {
+          "path": "inputs/racks/mNs-read-N/level_db",
+          "group": "input",
+          "kind": "number",
+          "min": -120.0,
+          "max": 24.0,
+          "step": 1.0,
+          "unit": "dB"
+        },
+        {
           "path": "racks/m468s/ch",
+          "group": "parameter",
           "kind": "number",
           "step": 0.0,
           "unit": ""
         },
         {
           "path": "racks/m468s/insert",
+          "group": "parameter",
           "kind": "bool"
         },
         {
           "path": "racks/m468s/law_db",
+          "group": "parameter",
           "kind": "number",
           "min": 3.0,
           "max": 6.0,
@@ -54,10 +84,12 @@
         },
         {
           "path": "racks/m468s/on",
+          "group": "parameter",
           "kind": "bool"
         },
         {
           "path": "racks/m468s/out_db",
+          "group": "parameter",
           "kind": "number",
           "min": -20.0,
           "max": 20.0,
@@ -66,6 +98,7 @@
         },
         {
           "path": "racks/m468s/out_drive",
+          "group": "parameter",
           "kind": "number",
           "min": 0.0,
           "max": 100.0,
@@ -74,6 +107,7 @@
         },
         {
           "path": "racks/m468s/pre_drive",
+          "group": "parameter",
           "kind": "number",
           "min": 0.0,
           "max": 100.0,
@@ -82,6 +116,7 @@
         },
         {
           "path": "racks/m468s/pre_gain_db",
+          "group": "parameter",
           "kind": "number",
           "min": -20.0,
           "max": 40.0,
@@ -90,6 +125,7 @@
         },
         {
           "path": "racks/m468s/preset",
+          "group": "parameter",
           "kind": "number",
           "min": -1.0,
           "max": 6.0,
