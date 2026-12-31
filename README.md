@@ -154,12 +154,7 @@ Hold the model number M468S for 0.6 s: the board opens.
 <!-- made:use -->
 Open the XTM at [#shuffler](https://xtm.wbsps.ca/#shuffler). The [Ward-Beck Audio Tap](https://github.com/WardBeckSystems/Ward-Beck-Audio-Tap) must run on the same computer.
 
-1. PUSH the bottom screw.
-2. PICK the source at RECEIVER.
-3. PUSH the screw again to close it.
-4. PUSH a PRESET, such as SWAP L/R.
-5. PUSH a matrix key: row in, column out.
-6. WATCH the matrix lamps. Red means signal.
+The steps of each job are in the [Manual](#manual).
 <!-- /made:use -->
 
 The steps are in [module.json](module.json). Start with a PRESET, then change single crosspoints: a row is an input, a column
