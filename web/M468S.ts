@@ -43,18 +43,18 @@ const PITCH = 15.3;
 
 /** The M468S panel. Why: the faces are data (src/modules/insert-face.ts). */
 const PANEL: Panel = {
-  w: PANEL_WIDTH, top: 196, bottom: 20,
+  width: PANEL_WIDTH, top: 196, bottom: 20,
   items: [
-    { kind: 'html', key: 'grid', at: [CENTRE, 141], w: 104 },
+    { kind: 'html', key: 'grid', at: [CENTRE, 141], width: 104 },
     ...PRESETS.map(([value, legend, label], keyIndex): PanelItem => (
-      { kind: 'push', key: 'preset', label, at: [CENTRE - 3 * PITCH + keyIndex * PITCH, 77], w: 13.4, d: 10, colour: 'white', value: value, square: true, legend })),
-    { kind: 'text', at: [CENTRE, 67.5], s: 'PRESET' },
-    { kind: 'push', key: 'law_db', label: 'SUM LAW -3 dB: two inputs on one output each at 1/√2 (the power stays)', at: [16, 52], w: 13.4, d: 9, colour: 'white', value: 3, square: true, legend: ['-3 dB'] },
-    { kind: 'push', key: 'law_db', label: 'SUM LAW -6 dB: two inputs on one output each at 1/2 (a correlated pair keeps its level)', at: [31.3, 52], w: 13.4, d: 9, colour: 'white', value: 6, square: true, legend: ['-6 dB'] },
-    { kind: 'text', at: [23.65, 43], s: 'SUM LAW' },
+      { kind: 'push', key: 'preset', label, at: [CENTRE - 3 * PITCH + keyIndex * PITCH, 77], width: 13.4, diameter: 10, colour: 'white', value: value, square: true, legend })),
+    { kind: 'text', at: [CENTRE, 67.5], text: 'PRESET' },
+    { kind: 'push', key: 'law_db', label: 'SUM LAW -3 dB: two inputs on one output each at 1/√2 (the power stays)', at: [16, 52], width: 13.4, diameter: 9, colour: 'white', value: 3, square: true, legend: ['-3 dB'] },
+    { kind: 'push', key: 'law_db', label: 'SUM LAW -6 dB: two inputs on one output each at 1/2 (a correlated pair keeps its level)', at: [31.3, 52], width: 13.4, diameter: 9, colour: 'white', value: 6, square: true, legend: ['-6 dB'] },
+    { kind: 'text', at: [23.65, 43], text: 'SUM LAW' },
     { kind: 'led', label: 'IN', at: [CENTRE + 30, 58], colour: 'red', meter: 'lamp' },
     { kind: 'wire', from: [CENTRE + 30, 58], to: [CENTRE + 30, 46] },
-    { kind: 'push', key: 'insert', label: 'IN (lit: shuffled)', at: [CENTRE + 30, 46], d: 9, colour: 'red' },
+    { kind: 'push', key: 'insert', label: 'IN (lit: shuffled)', at: [CENTRE + 30, 46], diameter: 9, colour: 'red' },
     // its short name letter over letter beside the key (user, 2026-12-13: every on key named as the M466's `EQ` / `INS`)
     keyName('SHUF', [CENTRE + 30, 46]),
   ],
