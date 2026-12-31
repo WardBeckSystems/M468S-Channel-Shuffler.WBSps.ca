@@ -1,0 +1,107 @@
+{
+  "modules": [
+    {
+      "model": "M468S",
+      "name": "Channel Shuffler",
+      "purpose": "The M468S puts the channels of a flow in another order. Use it to swap left and right, to make mono, or to change the order of a 5.1 programme.",
+      "works": "The Audio Tap runs the M468S as an insert on one flow of 1 to 64 channels. The result goes into a new flow, named after the source with .Shuffled at the end; the source flow does not change. The matrix has 16 inputs as rows and 16 outputs as columns. A lit crosspoint sends its input to its output. A change makes a short fade, so you hear no click.",
+      "controls": [
+        {
+          "name": "RECEIVER",
+          "does": "Selects the flow that the module takes. The drawer also shows the name of the output flow, which ends in .Shuffled, and the level bars. The IN bars are above and the OUT bars are below, one bar for each channel.",
+          "where": "In the drawer under the bottom screw"
+        },
+        {
+          "name": "Matrix",
+          "does": "Each key connects an input with an output. The lamp in the key lights while they are connected. It turns red while the input has a signal above −60 dBFS.",
+          "match": [
+            ".msh-xp"
+          ]
+        },
+        {
+          "name": "PRESET",
+          "does": "Seven keys set the whole matrix: THRU, SWAP L/R, MONO L+R, L>BOTH, R>BOTH, FILM>SMPTE and SMPTE>FILM. It starts at THRU, each output with its own input.",
+          "match": [
+            "preset"
+          ]
+        },
+        {
+          "name": "SUM LAW",
+          "does": "Sets the level when two inputs go to one output: −3 dB or −6 dB each. It starts at −3 dB. −6 dB suits two channels with the same sound.",
+          "match": [
+            "law_db"
+          ]
+        },
+        {
+          "name": "IN lamp",
+          "does": "The red lamp lights while the module is in.",
+          "match": [
+            "[data-ir-lamp=\"lamp\"]"
+          ]
+        },
+        {
+          "name": "SHUF",
+          "does": "The red key puts the module in or out. It starts in. When it is out, the sound goes straight through.",
+          "match": [
+            "insert"
+          ]
+        }
+      ],
+      "tasks": [
+        {
+          "title": "correct a feed with left and right exchanged",
+          "steps": [
+            "Push the bottom screw, pick the source at RECEIVER, then push the screw again.",
+            "Push SHUF until the IN lamp lights.",
+            "Push SWAP L/R.",
+            "At an M470W, pick the .Shuffled flow at HEADPHONE and push LISTEN."
+          ],
+          "result": "Left and right are correct in the .Shuffled flow."
+        },
+        {
+          "title": "change the order of a 5.1 film track",
+          "steps": [
+            "Push the bottom screw, pick the source at RECEIVER, then push the screw again.",
+            "Push FILM>SMPTE when the source has the order L C R Ls Rs LFE.",
+            "Play a voice, and look at the red lamps."
+          ],
+          "result": "The .Shuffled flow has the order L R C LFE Ls Rs. The voice is on output 3."
+        },
+        {
+          "title": "send one channel to two outputs",
+          "steps": [
+            "Push THRU.",
+            "Push the key at row 1 and column 2.",
+            "Push the key at row 2 and column 2 to remove the old input."
+          ],
+          "result": "Outputs 1 and 2 both have input 1."
+        }
+      ],
+      "faults": [
+        {
+          "sign": "An output is silent.",
+          "cause": "Its column has no lit key.",
+          "remedy": "Push the key at the row of the input that you want."
+        },
+        {
+          "sign": "Mono is too loud on sound that is the same in both channels.",
+          "cause": "SUM LAW is at −3 dB.",
+          "remedy": "Push −6 dB at SUM LAW."
+        },
+        {
+          "sign": "Some numbers of the matrix are grey.",
+          "cause": "The flow has fewer channels than the matrix.",
+          "remedy": "Use the rows and columns with dark numbers."
+        },
+        {
+          "sign": "The face is dark and nothing moves.",
+          "cause": "The Audio Tap does not run on this computer.",
+          "remedy": "Start the Ward-Beck Audio Tap."
+        }
+      ],
+      "notes": [
+        "SMPTE (Society of Motion Picture and Television Engineers) is the usual channel order in television. FILM is the order of film sound."
+      ]
+    }
+  ]
+}

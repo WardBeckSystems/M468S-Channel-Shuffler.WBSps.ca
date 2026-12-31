@@ -64,6 +64,71 @@ Use it to do these jobs in the Tap:
 - Change 5.1 between film order and SMPTE (Society of Motion Picture and Television Engineers) order.
 - Silence a channel.
 
+## Manual
+
+<!-- made:manual -->
+The same manual is in the console: put the pointer on the module and press **?**.
+
+### M468S Channel Shuffler
+
+#### What it is for
+
+The M468S puts the channels of a flow in another order. Use it to swap left and right, to make mono, or to change the order of a 5.1 programme.
+
+#### How it works
+
+The Audio Tap runs the M468S as an insert on one flow of 1 to 64 channels. The result goes into a new flow, named after the source with .Shuffled at the end; the source flow does not change. The matrix has 16 inputs as rows and 16 outputs as columns. A lit crosspoint sends its input to its output. A change makes a short fade, so you hear no click.
+
+#### On the face
+
+| No. | Control | What it does |
+|---|---|---|
+| 1 | **RECEIVER** | In the drawer under the bottom screw. Selects the flow that the module takes. The drawer also shows the name of the output flow, which ends in .Shuffled, and the level bars. The IN bars are above and the OUT bars are below, one bar for each channel. |
+| 2 | **Matrix** | Each key connects an input with an output. The lamp in the key lights while they are connected. It turns red while the input has a signal above −60 dBFS. |
+| 3 | **PRESET** | Seven keys set the whole matrix: THRU, SWAP L/R, MONO L+R, L>BOTH, R>BOTH, FILM>SMPTE and SMPTE>FILM. It starts at THRU, each output with its own input. |
+| 4 | **SUM LAW** | Sets the level when two inputs go to one output: −3 dB or −6 dB each. It starts at −3 dB. −6 dB suits two channels with the same sound. |
+| 5 | **IN lamp** | The red lamp lights while the module is in. |
+| 6 | **SHUF** | The red key puts the module in or out. It starts in. When it is out, the sound goes straight through. |
+
+#### How to correct a feed with left and right exchanged
+
+1. Push the bottom screw, pick the source at RECEIVER, then push the screw again.
+2. Push SHUF until the IN lamp lights.
+3. Push SWAP L/R.
+4. At an M470W, pick the .Shuffled flow at HEADPHONE and push LISTEN.
+
+**Result:** Left and right are correct in the .Shuffled flow.
+
+#### How to change the order of a 5.1 film track
+
+1. Push the bottom screw, pick the source at RECEIVER, then push the screw again.
+2. Push FILM>SMPTE when the source has the order L C R Ls Rs LFE.
+3. Play a voice, and look at the red lamps.
+
+**Result:** The .Shuffled flow has the order L R C LFE Ls Rs. The voice is on output 3.
+
+#### How to send one channel to two outputs
+
+1. Push THRU.
+2. Push the key at row 1 and column 2.
+3. Push the key at row 2 and column 2 to remove the old input.
+
+**Result:** Outputs 1 and 2 both have input 1.
+
+#### If something is wrong
+
+| What you see or hear | Why | What to do |
+|---|---|---|
+| An output is silent. | Its column has no lit key. | Push the key at the row of the input that you want. |
+| Mono is too loud on sound that is the same in both channels. | SUM LAW is at −3 dB. | Push −6 dB at SUM LAW. |
+| Some numbers of the matrix are grey. | The flow has fewer channels than the matrix. | Use the rows and columns with dark numbers. |
+| The face is dark and nothing moves. | The Audio Tap does not run on this computer. | Start the Ward-Beck Audio Tap. |
+
+#### Good to know
+
+- SMPTE (Society of Motion Picture and Television Engineers) is the usual channel order in television. FILM is the order of film sound.
+<!-- /made:manual -->
+
 ## Front
 
 <!-- made:front -->
